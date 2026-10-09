@@ -29,6 +29,8 @@ Süper Lig'in eksiksiz ve doğru çıkması hâlâ öncelikli.
 - Oyuncu değişikliğinde `participants[0]` giren, `[1]` çıkan oyuncu (kadrodaki `subbedIn/subbedOut` ile doğrulandı).
 - Olay türleri `type.type` alanında: `goal`, `penalty---scored`, `yellow-card`, `substitution` vb. Takımsız olaylar (`Kickoff`, `Halftime`, `Start Delay`...) `type.text` ile `view.go`'daki `periodLabels`'ta Türkçeleşir/gizlenir; gecikmeler bazen takım kimliğiyle gelir.
 - Tarihler bazen saniyesiz geliyor (`2026-10-09T17:00Z`).
+- Önbellek süreleri (`Cache-Control: max-age`): `all/scoreboard` 10 sn, tek lig scoreboard 7 sn, `summary` 1 sn. Push/websocket yok; yenileme aralıkları (`model.go` başı) buna göre. Cevaplar gzip'li (`all/scoreboard` ~83 KB, açılmış ~1 MB); Go'nun http istemcisi otomatik açar.
+- Yenileme saniyelik `tickMsg` ile: her saniye ekran çizilir, `matchesAsked`/`eventsAsked`/`standingsAsked` süresi dolanlar yeniden istenir. Gol, iki çekim arasındaki skor artışından (`detectGoals`) anlaşılır.
 
 ## Komutlar
 - Derle: `go build -o terminalscore.exe .`
