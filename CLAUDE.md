@@ -1,42 +1,49 @@
 # terminalscore
 
-Mackolik tarzı, terminalde Trendyol Süper Lig takibi. Hedef platform Linux; geliştirme Windows'ta yapılıyor.
-Öncelik Süper Lig'in eksiksiz ve doğru çıkması.
+Mackolik tarzı, terminalde futbol takibi: bütün ligler, büyüklüğe göre sıralı; ilk açılışta sorulan
+favori takımın turnuvası/ligi en üstte. Hedef platform Linux; geliştirme Windows'ta yapılıyor.
+Süper Lig'in eksiksiz ve doğru çıkması hâlâ öncelikli.
 
 ## Kullanıcı hakkında
 - Türkçe konuşuyor; cevaplar ve kod yorumları Türkçe.
 - Go'yu bu projeyle öğreniyor: Go'ya özgü kavramları kısaca açıkla.
 
 ## Yapı
-- `main.go` — giriş noktası, saat dilimi Europe/Istanbul (`time/tzdata` gömülü)
-- `internal/espn/` — veri katmanı. Uygulamanın geri kalanı yalnızca buradaki sade tipleri (`Match`, `Event`, `Standing`) kullanır; ileride ikinci bir veri kaynağı eklenebilsin diye ESPN'e özgü şeyler burada kalmalı.
-- `internal/ui/` — Bubble Tea (v1) + lipgloss (v1) arayüzü, Elm mimarisi: `model.go` (durum, tuşlar, veri çekme), `view.go` (çizim), `format.go` (Türkçe tarih, İY/MS kısaltmaları), `styles.go`
+- `main.go` — giriş noktası, saat dilimi Europe/Istanbul (`time/tzdata` gömülü), ayarları yükler
+- `internal/espn/` — veri katmanı. Uygulamanın geri kalanı yalnızca buradaki sade tipleri (`Match`, `Event`, `StandingGroup`, `Team`, `League`) kullanır; ileride ikinci bir veri kaynağı eklenebilsin diye ESPN'e özgü şeyler burada kalmalı.
+  - `leagues.go` — büyükten küçüğe sıralı lig tablosu (kod, ESPN sayı kimliği, Türkçe ad, tür). Sıra = maç listesindeki lig sırası.
+- `internal/config/` — favori takım; `os.UserConfigDir()/terminalscore/config.json`
+- `internal/ui/` — Bubble Tea (v1) + lipgloss (v1) arayüzü, Elm mimarisi: `model.go` (durum, tuşlar, veri çekme, maç sıralama), `view.go` (çizim), `setup.go` (favori takım arama ekranı, Türkçe karakterden bağımsız arama), `format.go` (Türkçe tarih, İY/MS kısaltmaları), `styles.go`
 
 ## ESPN API notları (denenerek bulundu)
-- Anahtarsız. Lig kodu `tur.1`.
-  - Maçlar: `site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard?dates=YYYYMMDD`
-  - Olaylar: `.../tur.1/summary?event=<id>` → `keyEvents`
-  - Puan durumu: `site.api.espn.com/apis/v2/sports/soccer/tur.1/standings`
+- Anahtarsız.
+  - Bütün liglerin maçları tek istekte: `site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=YYYYMMDD&limit=1000` (limit verilmezse 100'de kesiyor; hafta sonu ~280 maç)
+  - Maçın ligi: `uid` alanındaki `l:<id>` (ör. `s:600~l:3946~e:...`), adı `competitions[0].altGameNote`
+  - Olaylar: `.../soccer/all/summary?event=<id>` → `keyEvents` (lig kodu gerekmez)
+  - Puan durumu (lig kodu gerekir): `site.api.espn.com/apis/v2/sports/soccer/<kod>/standings` → `children[]` her biri bir tablo/grup
+  - Takımlar: `.../site/v2/sports/soccer/<kod>/teams` → `sports[0].leagues[0].teams[].team`
+- Takım kimlikleri ligler arası ortak (Galatasaray hem `tur.1` hem `uefa.champions`'ta 432).
+- ESPN'de olmayan/boş kodlar: `tur.2` (boş), `cro.1`, `ukr.1`, `pol.1`, `srb.1`, `qat.1`, `uae.1`, `egy.1`, `mar.1`, `kor.1`, `por.2`, `bel.2`, `tur.cup`.
 - `dates=A-B` aralık sorgusu 400 döndürüyor; günler tek tek çekilmeli.
 - Takım adları Türkçe karaktersiz geliyor ("Besiktas") → `internal/espn/names.go` eşlemesi.
 - Oyuncu değişikliğinde `participants[0]` giren, `[1]` çıkan oyuncu (kadrodaki `subbedIn/subbedOut` ile doğrulandı).
-- Olay türleri `type.type` alanında: `goal`, `penalty---scored`, `yellow-card`, `substitution` vb.
+- Olay türleri `type.type` alanında: `goal`, `penalty---scored`, `yellow-card`, `substitution` vb. Takımsız olaylar (`Kickoff`, `Halftime`, `Start Delay`...) `type.text` ile `view.go`'daki `periodLabels`'ta Türkçeleşir/gizlenir; gecikmeler bazen takım kimliğiyle gelir.
 - Tarihler bazen saniyesiz geliyor (`2026-10-09T17:00Z`).
 
 ## Komutlar
 - Derle: `go build -o terminalscore.exe .`
 - Linux için (PowerShell): `$env:GOOS="linux"; $env:GOARCH="amd64"; go build -o terminalscore-linux-amd64 .`
-- Kontrol: `go vet ./...`
-- Arayüzü etkileşimsiz denemek için geçici bir `_test.go` içinde `Model` kurup `View()` çıktısını yazdırmak işe yarıyor; ağa bağlandığı için testi işi bitince sil.
+- Kontrol: `gofmt -l .` ve `go vet ./...`
+- Arayüzü etkileşimsiz denemek için geçici bir `_test.go` içinde `Model` kurup tuş mesajlarını `Update`'e verip `View()` çıktısını yazdırmak işe yarıyor. Testte `t.Setenv("AppData", t.TempDir())` ile gerçek ayar dosyasını korumak gerekir. Ağa bağlandığı için testi işi bitince sil.
 
 ## Ortam
 - Windows'ta Go `C:\Program Files\Go\bin`, git `C:\Program Files\Git\cmd`, gh `C:\Program Files\GitHub CLI` altında; eski kabuklarda PATH'te olmayabilir.
 - GitHub: `demirdenizargun/terminalscore` (private). Satır sonları LF (`.gitattributes`); derlenen dosyalar git'e girmez.
 
 ## Yol haritası (henüz yapılmadı)
-- Önceki/sonraki maç gününe atlama (milli arada gün gün gezmek zahmetli)
-- Gol olunca `notify-send` bildirimi
+- Önceki/sonraki maç gününe atlama
+- Lig filtresi (ör. yalnızca büyük ligler / yalnızca favoriler) — bir günde 280+ maç olabiliyor
+- Gol olunca `notify-send` bildirimi (özellikle favori takım)
 - Puan durumunda Avrupa / küme düşme hattı renkleri
 - Maç istatistikleri ve kadrolar (`summary` cevabında `boxscore`, `rosters` var)
-- Favori takım vurgusu
 - GitHub Releases ile hazır Linux binary
