@@ -38,6 +38,12 @@ Süper Lig'in eksiksiz ve doğru çıkması hâlâ öncelikli.
 - Kontrol: `gofmt -l .` ve `go vet ./...`
 - Arayüzü etkileşimsiz denemek için geçici bir `_test.go` içinde `Model` kurup tuş mesajlarını `Update`'e verip `View()` çıktısını yazdırmak işe yarıyor. Testte `t.Setenv("AppData", t.TempDir())` ile gerçek ayar dosyasını korumak gerekir. Ağa bağlandığı için testi işi bitince sil.
 
+## Dağıtım
+- Modül adı `github.com/demirdenizargun/terminalscore`. Sürüm numarası `main.version`'a derlemede yazılır (`terminalscore --version`).
+- `.goreleaser.yaml` + `.github/workflows/release.yml`: `v*` etiketi gönderilince linux/darwin/windows × amd64/arm64 arşivleri, `.deb`/`.rpm` ve `checksums.txt` yayınlanır. Arşiv adı `terminalscore_<sürüm>_<os>_<arch>.tar.gz` (Windows'ta `.zip`); `install.sh` ve `install.ps1` bu adı bekler — biri değişirse diğerleri de değişmeli.
+- Yerelde deneme: `goreleaser release --snapshot --clean` (goreleaser winget ile kurulu, `%LOCALAPPDATA%\Microsoft\WinGet\Packages\goreleaser.goreleaser_*` altında). `install.sh` testinde `TERMINALSCORE_BASE_URL=file:///C:/.../dist` ve sahte `uname` (PATH'e `/c/...` biçiminde) kullanılabilir.
+- Repo private olduğu sürece kurulum betikleri başkaları için çalışmaz (sürüm dosyaları ve raw.githubusercontent erişimi kimlik ister).
+
 ## Ortam
 - Windows'ta Go `C:\Program Files\Go\bin`, git `C:\Program Files\Git\cmd`, gh `C:\Program Files\GitHub CLI` altında; eski kabuklarda PATH'te olmayabilir.
 - GitHub: `demirdenizargun/terminalscore` (private). Satır sonları LF (`.gitattributes`); derlenen dosyalar git'e girmez.
@@ -48,4 +54,4 @@ Süper Lig'in eksiksiz ve doğru çıkması hâlâ öncelikli.
 - Gol olunca `notify-send` bildirimi (özellikle favori takım)
 - Puan durumunda Avrupa / küme düşme hattı renkleri
 - Maç istatistikleri ve kadrolar (`summary` cevabında `boxscore`, `rosters` var)
-- GitHub Releases ile hazır Linux binary
+- İlk sürümü yayınlamak (`v0.1.0` etiketi) — kullanıcının onayıyla
